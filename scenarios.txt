@@ -1,0 +1,6 @@
+We have X publishers of data on different nodes. Each publisher has configurable network conditions.
+We want to be able to simulate different scenarios:
+
+1. There is a kafka broker on each publishers node.
+2. There is 3 kafka brokers on 1 publishers node.
+

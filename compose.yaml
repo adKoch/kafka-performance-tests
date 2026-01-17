@@ -1,0 +1,62 @@
+# Podman/Docker Compose for Kafka Performance Testing
+#
+# Usage:
+#   podman-compose up -d        # Start all services
+#   podman-compose exec producer bash   # Access producer container
+#   podman-compose down         # Stop all services
+#
+# To apply network conditions (from inside producer container):
+#   tc qdisc add dev eth0 root netem delay 50ms loss 2%
+
+services:
+  # Kafka broker
+  kafka:
+    image: docker.io/apache/kafka:3.7.0
+    container_name: kafka-broker
+    environment:
+      # KRaft mode (no Zookeeper needed)
+      - KAFKA_NODE_ID=1
+      - KAFKA_PROCESS_ROLES=broker,controller
+      - KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:9093
+      - KAFKA_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+      - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      - KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT
+      - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+      - CLUSTER_ID=MkU3OEVBNTcwNTJENDM2Qk
+    ports:
+      - "9092:9092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Producer/test runner with network simulation capabilities
+  producer:
+    build:
+      context: .
+      dockerfile: Containerfile
+    container_name: kafka-producer
+    # Required for tc (traffic control) commands
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - BOOTSTRAP_SERVER=kafka:9092
+      - TOPIC_NAME=perf-test
+      - MESSAGE_SIZE=1024
+      - NUM_MESSAGES=10000
+      - THROUGHPUT=-1
+    volumes:
+      - ./results:/opt/kafka-perf/results
+      - ./shared:/opt/kafka-perf/shared
+    depends_on:
+      kafka:
+        condition: service_healthy
+    command: sleep infinity
+
+volumes:
+  kafka_data:

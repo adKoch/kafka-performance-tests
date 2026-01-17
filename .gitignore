@@ -1,0 +1,13 @@
+# Results directories
+results/
+**/results/
+
+# Kafka data
+/tmp/kafka-perf/
+
+# Nix
+result
+
+# Python
+__pycache__/
+*.pyc
